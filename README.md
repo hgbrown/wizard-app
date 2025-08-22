@@ -1,0 +1,147 @@
+# Wizard App
+
+# Overview
+- This repository contains a simple multi-app proof-of-concept for a wizard-style web UI (wizard-app) that sends user details to a contacts API (contacts-api).
+- The wizard collects first name, last name, email, and mobile number (MSISDN) in multiple steps and submits each value to the contacts API as you progress.
+
+# Important limitations (please read)
+- PII logging: This code logs personally identifiable information (PII) such as names, email addresses, and mobile numbers in both the wizard-app and contacts-api. Only use this project for a demo and do not deploy it in production as-is.
+- Fire-and-forget HTTP calls: The wizard-app sends HTTP requests to the contacts API on a fire-and-forget basis using coroutines, without retries or durability. Requests may be lost on network errors or app termination.
+- No server-side validation: The wizard web endpoints do not perform server-side input validation. Invalid emails/MSISDN or malicious input can be accepted and forwarded as-is.
+
+# Modules
+- wizard-app (Spring Boot, port 8134): Serves the multi-step HTML wizard and sends updates to the contacts API.
+- contacts-api (Spring Boot, port 8132): Receives create/update requests for contacts and keeps them in an in-memory map.
+
+# Prerequisites
+- JDK 17+
+- Optional: httpie CLI for testing endpoints from the command line.
+
+# Configuration
+
+- `wizard-app/src/main/resources/application.properties`
+```properties
+server.port=8134
+api.base-url=http://localhost:8132/api/contact
+```
+- `contacts-api/src/main/resources/application.properties`
+```properties
+`server.port=8132`
+```
+
+# Build and Run
+
+## Option A: Run both apps in separate terminals using Gradle wrappers.
+
+1) Start contacts-api (port 8132):
+```shell
+   cd contacts-api
+   ./gradlew bootRun
+```
+
+2) Start wizard-app (port 8134) from repo root:
+```shell
+   ./gradlew bootRun
+```
+
+## Option B: Build jars and run:
+
+1) contacts-api:
+```shell
+  cd contacts-api
+  ./gradlew build
+  java -jar build/libs/contacts-api-*.jar
+```
+
+2) wizard-app (from repo root):
+```shell
+  ./gradlew build
+  java -jar build/libs/wizard-app-*.jar
+```
+
+# HTTP endpoints and examples (httpie)
+
+## contacts-api
+
+- Base URL: http://localhost:8132
+
+- `GET /api/contact` — List all contacts
+```shell
+  http :8132/api/contact
+```
+
+- `POST /api/contact` — Create/Update a contact
+  Body fields:
+  - id (string, required)
+  - firstName, lastName, email, msisdn (all optional)
+
+### Example: create a new contact
+
+```shell
+  http :8132/api/contact id=="123" firstName="Ada" lastName="Lovelace" email="ada@example.com" msisdn="+441234567890"
+```
+
+### Example: update (only lastName)
+
+```shell
+  http :8132/api/contact id=="123" lastName="Byron"
+```
+
+### Notes:
+- httpie with == sends JSON as the proper type; quoted strings are recommended.
+- contacts-api stores data in memory only; restarting the app clears data.
+
+## wizard-app (HTML flow)
+
+Base URL: http://localhost:8134
+
+The wizard is meant for a browser, but you can simulate the flow with httpie using a session to keep cookies (JSESSIONID).
+
+1) Start a session and get the first page (sets WIZARD_ID in session):
+```shell
+   http --session=wiz :8134/wizard/start
+```
+
+2) Submit first name (form POST):
+```shell
+   http --session=wiz -f POST :8134/wizard/first-name firstName=Henry
+```
+
+3) Submit last name:
+```shell
+   http --session=wiz -f POST :8134/wizard/last-name lastName=Brown
+```
+
+4) Submit email:
+```shell
+   http --session=wiz -f POST :8134/wizard/email email=henry@example.com
+```
+
+5) Submit mobile number (MSISDN):
+```shell
+   http --session=wiz -f POST :8134/wizard/msisdn msisdn="+27 82 123 4567"
+```
+
+6) View the done page:
+```shell
+   http --session=wiz :8134/wizard/done
+```
+
+### What happens under the hood
+- After each step’s POST in wizard-app, a background coroutine submits a JSON payload to the contacts-api at api.base-url.
+- Because calls are fire-and-forget with no retries or persistence, these background submissions may be dropped in case of failures or shutdowns.
+- Logs include raw user inputs (PII) to make the flow observable in a demo—do not use this pattern in production.
+
+# Security and privacy
+- Do not use in production: PII is logged, there is no input validation, and the transport/reliability characteristics are not hardened (no HTTPS configuration included here, no retries/backoff, no circuit breakers).
+- If you adapt this for real use, remove PII from logs or mask values, add server-side validation and normalization, implement reliable delivery (retries/backoff or a queue/outbox), and use TLS.
+
+# Troubleshooting
+- Ensure contacts-api is running at the URL configured in wizard-app (api.base-url). Default is http://localhost:8132/api/contact.
+- Both apps log at dev.hbrown=DEBUG; consider raising log levels if too verbose.
+- Session-related flows require cookies; when testing with httpie, use --session as shown above.
+
+ # License
+- This code is provided for demonstration purposes only.
+
+* This README has been generated by AI.
