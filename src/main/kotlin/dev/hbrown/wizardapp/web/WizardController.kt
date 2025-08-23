@@ -2,6 +2,8 @@ package dev.hbrown.wizardapp.web
 
 import dev.hbrown.wizardapp.service.WizardService
 import jakarta.servlet.http.HttpSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.html.InputType
 import kotlinx.html.a
 import kotlinx.html.p
@@ -16,6 +18,7 @@ import java.util.*
 @Controller
 class WizardController(
     private val service: WizardService,
+    private val applicationHttpCoroutineScope: CoroutineScope,
 ) {
     @GetMapping("/", produces = [MediaType.TEXT_HTML_VALUE])
     @ResponseBody
@@ -38,7 +41,7 @@ class WizardController(
 
     @PostMapping("/wizard/first-name")
     fun submitFirst(session: HttpSession, @RequestParam firstName: String): String {
-        service.submitFirstName(firstName, session.wizardId())
+        applicationHttpCoroutineScope.launch {service.submitFirstName(firstName, session.wizardId()) }
         return "redirect:/wizard/last-name"
     }
 
@@ -55,7 +58,7 @@ class WizardController(
 
     @PostMapping("/wizard/last-name")
     fun submitLast(session: HttpSession, @RequestParam lastName: String): String {
-        service.submitLastName(lastName, session.wizardId())
+        applicationHttpCoroutineScope.launch {service.submitLastName(lastName, session.wizardId()) }
         return "redirect:/wizard/email"
     }
 
@@ -72,7 +75,7 @@ class WizardController(
 
     @PostMapping("/wizard/email")
     fun submitEmail(session: HttpSession, @RequestParam email: String): String {
-        service.submitEmail(email, session.wizardId())
+        applicationHttpCoroutineScope.launch {service.submitEmail(email, session.wizardId()) }
         return "redirect:/wizard/msisdn"
     }
 
@@ -89,7 +92,7 @@ class WizardController(
 
     @PostMapping("/wizard/msisdn")
     fun submitMsisdn(session: HttpSession, @RequestParam msisdn: String): String {
-        service.submitMsisdn(msisdn, session.wizardId())
+        applicationHttpCoroutineScope.launch {service.submitMsisdn(msisdn, session.wizardId()) }
         return "redirect:/wizard/done"
     }
 
